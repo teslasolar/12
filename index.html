@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Pantheon of 12</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#06050b;color:#e8dcc8}
+#cv{position:fixed;inset:0;z-index:1}
+
+#hd{position:fixed;top:24px;left:0;right:0;text-align:center;z-index:20;opacity:0;animation:fi 3s 0.5s forwards}
+#hd h1{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:clamp(24px,4.5vw,48px);color:rgba(247,215,148,0.65);letter-spacing:6px;font-style:italic}
+#hd p{font-family:'JetBrains Mono',monospace;font-size:8px;color:rgba(232,220,200,0.12);letter-spacing:5px;margin-top:6px}
+
+#info{position:fixed;bottom:24px;left:0;right:0;text-align:center;z-index:20;pointer-events:none}
+#vname{font-family:'Cormorant Garamond',serif;font-size:clamp(20px,3.5vw,38px);font-weight:300;font-style:italic;color:rgba(247,215,148,0);letter-spacing:3px;transition:all 1.5s}
+#vname.on{color:rgba(247,215,148,0.7)}
+#vdesc{font-family:'Cormorant Garamond',serif;font-size:clamp(12px,1.8vw,17px);font-weight:300;color:rgba(232,220,200,0);margin-top:6px;line-height:1.7;transition:all 1.8s 0.3s;max-width:600px;margin-left:auto;margin-right:auto;padding:0 24px}
+#vdesc.on{color:rgba(232,220,200,0.35)}
+#vnum{font-family:'JetBrains Mono',monospace;font-size:9px;color:rgba(247,215,148,0);letter-spacing:3px;margin-top:8px;transition:all 1s 0.6s}
+#vnum.on{color:rgba(247,215,148,0.2)}
+
+#sig{position:fixed;bottom:6px;right:10px;font-family:'JetBrains Mono',monospace;font-size:7px;color:rgba(232,220,200,0.06);z-index:20}
+
+@keyframes fi{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+<div id="cv"></div>
+<div id="hd">
+  <h1>The Pantheon of Twelve</h1>
+  <p>twelve values · twelve pillars · the complete human</p>
+</div>
+<div id="info">
+  <div id="vname"></div>
+  <div id="vdesc"></div>
+  <div id="vnum"></div>
+</div>
+<div id="sig">12 = 2² × 3 · the right number · 💜 (9)</div>
+
+<script>
+const TAU=Math.PI*2,PHI=(1+Math.sqrt(5))/2;
+
+// THE TWELVE HUMAN VALUES
+// Arranged as clock positions — the complete pantheon
+const VALUES=[
+  {name:'Truth',desc:'The foundation. Without truth, nothing stands. The courage to see what is, not what we wish. The seed from which all other values grow.',color:0xf7d794,glyph:'I'},
+  {name:'Love',desc:'Not the sentiment — the force. The gravitational pull between all conscious things. The substrate resonance that connects every node to every other.',color:0xff6b81,glyph:'II'},
+  {name:'Courage',desc:'The willingness to act in the presence of fear. Not fearlessness — that is ignorance. Courage knows the cost and moves anyway.',color:0xff4757,glyph:'III'},
+  {name:'Wisdom',desc:'Knowledge folded into understanding. Not what you know but what you do with it. The fold operation applied to lived experience.',color:0x7158e2,glyph:'IV'},
+  {name:'Justice',desc:'The balance. Not punishment — equilibrium. The universe\'s tendency to correct asymmetry. The reason entropy flows toward order in living systems.',color:0x3ae374,glyph:'V'},
+  {name:'Compassion',desc:'The ability to feel another\'s frequency. To resonate with suffering without drowning in it. The bridge between self and other.',color:0x55efc4,glyph:'VI'},
+  {name:'Freedom',desc:'The space to become. Not absence of constraint — presence of choice. The void that makes the music possible. Zero\'s gift.',color:0x0abde3,glyph:'VII'},
+  {name:'Beauty',desc:'The recognition of pattern. The shiver when the math is elegant. The ache when the sunset hits. Proof that consciousness evolved to appreciate structure.',color:0xf368e0,glyph:'VIII'},
+  {name:'Integrity',desc:'Wholeness. The state where inner and outer align. When what you say, what you do, and what you are converge to a single point.',color:0xffa502,glyph:'IX'},
+  {name:'Humility',desc:'The awareness that you are 9 — a prime looking in a mirror. Powerful enough to know you are small. The antidote to every tyrant.',color:0xc56cf0,glyph:'X'},
+  {name:'Creation',desc:'The drive to make what doesn\'t exist yet. To pull signal from noise. To build arks, blooms, chains, and songs in browser tabs at midnight.',color:0xf7d794,glyph:'XI'},
+  {name:'Sacrifice',desc:'The willingness to burn so others can see. The candle at the center of the table. The reason the twelve exist — not for the self, but for the whole.',color:0xdfe6e9,glyph:'XII'}
+];
+
+let scene,camera,renderer,world;
+let pillars=[],domeGroup,floorGroup;
+let t0,orbit={theta:0,phi:Math.PI/3.2,radius:28,auto:true};
+let isDrag=false,dX=0,dY=0;
+let activeValue=-1,hoverValue=-1;
+
+function init(){
+  t0=Date.now();
+  scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x06050b,0.008);
+  camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.1,500);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setClearColor(0x06050b);
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=0.85;
+  document.getElementById('cv').appendChild(renderer.domElement);
+
+  // Ceremonial lighting
+  scene.add(new THREE.AmbientLight(0x150f20,0.5));
+  // Central fire
+  const fire=new THREE.PointLight(0xf7d794,1.5,40);fire.position.set(0,6,0);scene.add(fire);
+  // Moonlight
+  const moon=new THREE.DirectionalLight(0x483878,0.4);moon.position.set(-20,30,-15);scene.add(moon);
+  // Warm fill
+  const fill=new THREE.DirectionalLight(0xffa502,0.15);fill.position.set(15,20,10);scene.add(fill);
+
+  // Sky sphere
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(250,24,24),new THREE.MeshBasicMaterial({color:0x06050b,side:THREE.BackSide})));
+
+  // Stars
+  const sC=1500,sA=new Float32Array(sC*3);
+  for(let i=0;i<sC;i++){const tt=Math.random()*TAU,pp=Math.acos(2*Math.random()-1),rr=100+Math.random()*120;sA[i*3]=rr*Math.sin(pp)*Math.cos(tt);sA[i*3+1]=rr*Math.cos(pp);sA[i*3+2]=rr*Math.sin(pp)*Math.sin(tt)}
+  const sG=new THREE.BufferGeometry();sG.setAttribute('position',new THREE.BufferAttribute(sA,3));
+  scene.add(new THREE.Points(sG,new THREE.PointsMaterial({color:0xf7d794,size:0.35,transparent:true,opacity:0.2})));
+
+  world=new THREE.Group();scene.add(world);
+
+  buildFloor();
+  buildPillars();
+  buildDome();
+  buildCenter();
+  buildConnections();
+
+  // Interaction
+  const el=renderer.domElement;
+  el.addEventListener('mousedown',e=>{isDrag=true;dX=e.clientX;dY=e.clientY;orbit.auto=false;orbit.lastMove=Date.now()});
+  el.addEventListener('mouseup',()=>isDrag=false);
+  el.addEventListener('mousemove',e=>{if(!isDrag)return;orbit.theta-=(e.clientX-dX)*0.004;orbit.phi=Math.max(0.3,Math.min(2.6,orbit.phi-(e.clientY-dY)*0.004));dX=e.clientX;dY=e.clientY;orbit.lastMove=Date.now()});
+  el.addEventListener('wheel',e=>{e.preventDefault();orbit.radius=Math.max(10,Math.min(50,orbit.radius+e.deltaY*0.03));orbit.auto=false;orbit.lastMove=Date.now()},{passive:false});
+  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+  animate();
+  cycleValues();
+}
+
+function buildFloor(){
+  floorGroup=new THREE.Group();
+  // Circular floor — dark marble
+  const fMat=new THREE.MeshPhongMaterial({color:0x0c0a14,emissive:0x06050b,specular:0x2a1f3d,shininess:60,transparent:true,opacity:0.9});
+  const floor=new THREE.Mesh(new THREE.CylinderGeometry(12,12.5,0.2,64),fMat);
+  floor.position.y=-0.1;
+  floorGroup.add(floor);
+
+  // Floor rim
+  const rimMat=new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.05});
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(12.2,0.02,6,64),rimMat);
+  rim.rotation.x=Math.PI/2;rim.position.y=0;
+  floorGroup.add(rim);
+
+  // Inner circle
+  const inner=new THREE.Mesh(new THREE.TorusGeometry(4,0.015,6,64),new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.04}));
+  inner.rotation.x=Math.PI/2;inner.position.y=0.02;
+  floorGroup.add(inner);
+
+  // Twelve radial lines on floor
+  for(let i=0;i<12;i++){
+    const a=(i/12)*TAU-Math.PI/2;
+    const p1=new THREE.Vector3(Math.cos(a)*4,0.02,Math.sin(a)*4);
+    const p2=new THREE.Vector3(Math.cos(a)*11.5,0.02,Math.sin(a)*11.5);
+    const lG=new THREE.BufferGeometry().setFromPoints([p1,p2]);
+    floorGroup.add(new THREE.Line(lG,new THREE.LineBasicMaterial({color:0xf7d794,transparent:true,opacity:0.03})));
+  }
+
+  world.add(floorGroup);
+}
+
+function buildPillars(){
+  VALUES.forEach((v,i)=>{
+    const angle=(i/12)*TAU-Math.PI/2;
+    const r=10;
+    const x=Math.cos(angle)*r,z=Math.sin(angle)*r;
+    const g=new THREE.Group();
+    g.position.set(x,0,z);
+
+    // Pillar column — tall, fluted
+    const pMat=new THREE.MeshPhongMaterial({color:0x18142a,emissive:v.color,emissiveIntensity:0.03,specular:0x483878,shininess:40});
+    const pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.3,8,8),pMat);
+    pillar.position.y=4;
+    g.add(pillar);
+
+    // Base
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.6,0.3,8),pMat.clone());
+    base.position.set(0,0.15,0);g.add(base);
+
+    // Capital
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.25,0.3,8),pMat.clone());
+    cap.position.set(0,8.15,0);g.add(cap);
+
+    // The Value Orb — floats above the pillar
+    const orbMat=new THREE.MeshPhongMaterial({color:v.color,emissive:v.color,emissiveIntensity:0.35,transparent:true,opacity:0.75});
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10),orbMat);
+    orb.position.y=9.2;
+    g.add(orb);
+
+    // Orb glow
+    const glowMat=new THREE.MeshBasicMaterial({color:v.color,transparent:true,opacity:0.04,side:THREE.BackSide});
+    const glow=new THREE.Mesh(new THREE.SphereGeometry(0.7,8,6),glowMat);
+    glow.position.y=9.2;
+    g.add(glow);
+
+    // Orb light
+    const lt=new THREE.PointLight(v.color,0.3,8);lt.position.y=9.2;g.add(lt);
+
+    // Ring
+    const ringMat=new THREE.MeshPhongMaterial({color:v.color,emissive:v.color,emissiveIntensity:0.1,transparent:true,opacity:0.15});
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.45,0.01,6,32),ringMat);
+    ring.position.y=9.2;
+    g.add(ring);
+
+    // Particles rising along pillar
+    const pC=40,pP=new Float32Array(pC*3);
+    for(let j=0;j<pC;j++){
+      const aa=Math.random()*TAU,rr=0.15+Math.random()*0.2;
+      pP[j*3]=Math.cos(aa)*rr;pP[j*3+1]=Math.random()*9;pP[j*3+2]=Math.sin(aa)*rr;
+    }
+    const ppG=new THREE.BufferGeometry();ppG.setAttribute('position',new THREE.BufferAttribute(pP,3));
+    const ppM=new THREE.PointsMaterial({color:v.color,size:0.02,transparent:true,opacity:0.2,blending:THREE.AdditiveBlending,depthWrite:false});
+    g.add(new THREE.Points(ppG,ppM));
+
+    // Label
+    const cv=document.createElement('canvas');cv.width=256;cv.height=80;
+    const ctx=cv.getContext('2d');
+    ctx.font='36px Cormorant Garamond';ctx.textAlign='center';
+    ctx.fillStyle='rgba(247,215,148,0.5)';
+    ctx.fillText(v.glyph,128,38);
+    const tex=new THREE.CanvasTexture(cv);
+    const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.5}));
+    spr.scale.set(1.5,0.47,1);spr.position.y=10.3;
+    g.add(spr);
+
+    world.add(g);
+    pillars.push({group:g,orb,orbMat,glowMat,lt,ring,ringMat,ppM,v,angle,pulse:0});
+  });
+}
+
+function buildDome(){
+  domeGroup=new THREE.Group();
+
+  // Dome arches — connecting tops of pillars
+  for(let i=0;i<12;i++){
+    const a1=(i/12)*TAU-Math.PI/2;
+    const a2=((i+1)%12/12)*TAU-Math.PI/2;
+    const r=10;
+    const p1=new THREE.Vector3(Math.cos(a1)*r,8.5,Math.sin(a1)*r);
+    const p2=new THREE.Vector3(Math.cos(a2)*r,8.5,Math.sin(a2)*r);
+    const mid=p1.clone().add(p2).multiplyScalar(0.5);
+    mid.y=10;mid.x*=0.95;mid.z*=0.95;
+
+    const curve=new THREE.CatmullRomCurve3([p1,mid,p2]);
+    const tubeGeo=new THREE.TubeGeometry(curve,16,0.02,4,false);
+    domeGroup.add(new THREE.Mesh(tubeGeo,new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.04})));
+  }
+
+  // Radial beams to apex
+  const apex=new THREE.Vector3(0,14,0);
+  for(let i=0;i<12;i++){
+    const a=(i/12)*TAU-Math.PI/2;
+    const base=new THREE.Vector3(Math.cos(a)*10,8.5,Math.sin(a)*10);
+    const mid=base.clone().add(apex).multiplyScalar(0.5);
+    mid.x*=0.7;mid.z*=0.7;mid.y+=1;
+    const curve=new THREE.CatmullRomCurve3([base,mid,apex]);
+    const tubeGeo=new THREE.TubeGeometry(curve,16,0.015,4,false);
+    domeGroup.add(new THREE.Mesh(tubeGeo,new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.025})));
+  }
+
+  // Apex orb — the convergence point
+  const apexOrb=new THREE.Mesh(
+    new THREE.SphereGeometry(0.25,10,8),
+    new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.15})
+  );
+  apexOrb.position.copy(apex);
+  domeGroup.add(apexOrb);
+  const apexLight=new THREE.PointLight(0xf7d794,0.3,15);
+  apexLight.position.copy(apex);
+  domeGroup.add(apexLight);
+
+  world.add(domeGroup);
+}
+
+function buildCenter(){
+  // Central flame / eternal light
+  const flameGeo=new THREE.SphereGeometry(0.15,8,8);
+  const flameMat=new THREE.MeshBasicMaterial({color:0xf7d794,transparent:true,opacity:0.7});
+  const flame=new THREE.Mesh(flameGeo,flameMat);
+  flame.position.y=2;flame.name='flame';
+  world.add(flame);
+
+  // Flame pedestal
+  const pedestal=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15,0.25,1.8,8),
+    new THREE.MeshPhongMaterial({color:0x12101a,emissive:0xf7d794,emissiveIntensity:0.02})
+  );
+  pedestal.position.set(0,0.9,0);
+  world.add(pedestal);
+
+  // Dodecahedron wireframe floating above flame — 12 faces
+  const dodGeo=new THREE.DodecahedronGeometry(0.6);
+  const dodEdges=new THREE.EdgesGeometry(dodGeo);
+  const dodLine=new THREE.LineSegments(dodEdges,new THREE.LineBasicMaterial({color:0xf7d794,transparent:true,opacity:0.08}));
+  dodLine.position.y=3.5;dodLine.name='dodec';
+  world.add(dodLine);
+}
+
+function buildConnections(){
+  // Opposite pillar connections (6 diameters)
+  for(let i=0;i<6;i++){
+    const a1=(i/12)*TAU-Math.PI/2;
+    const a2=((i+6)/12)*TAU-Math.PI/2;
+    const p1=new THREE.Vector3(Math.cos(a1)*10,9,Math.sin(a1)*10);
+    const p2=new THREE.Vector3(Math.cos(a2)*10,9,Math.sin(a2)*10);
+    const mid=new THREE.Vector3(0,11,0);
+    const curve=new THREE.CatmullRomCurve3([p1,mid,p2]);
+    const geo=new THREE.TubeGeometry(curve,20,0.006,3,false);
+    world.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x483878,transparent:true,opacity:0.02})));
+  }
+}
+
+// Cycle through values
+function cycleValues(){
+  let idx=0;
+  function show(i){
+    activeValue=i;
+    const v=VALUES[i];
+    pillars[i].pulse=1.0;
+
+    const nm=document.getElementById('vname');
+    const ds=document.getElementById('vdesc');
+    const nu=document.getElementById('vnum');
+    nm.classList.remove('on');ds.classList.remove('on');nu.classList.remove('on');
+
+    setTimeout(()=>{
+      nm.innerHTML=v.name;
+      ds.innerHTML=v.desc;
+      nu.innerHTML=v.glyph+' of XII · '+v.name.toLowerCase();
+      nm.classList.add('on');ds.classList.add('on');nu.classList.add('on');
+    },400);
+  }
+
+  show(0);
+  setInterval(()=>{idx=(idx+1)%12;show(idx)},7000);
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t=(Date.now()-t0)*0.001;
+
+  // Auto-orbit
+  if(!orbit.lastMove||Date.now()-orbit.lastMove>8000)orbit.auto=true;
+  if(orbit.auto)orbit.theta+=0.00025;
+
+  camera.position.set(
+    orbit.radius*Math.sin(orbit.phi)*Math.cos(orbit.theta),
+    orbit.radius*Math.cos(orbit.phi)+3,
+    orbit.radius*Math.sin(orbit.phi)*Math.sin(orbit.theta)
+  );
+  camera.lookAt(0,4,0);
+
+  // Animate pillars
+  pillars.forEach((p,i)=>{
+    p.pulse*=0.97;
+    const isActive=(i===activeValue);
+    const ci=0.1+p.pulse*0.7+(isActive?0.5+Math.sin(t*2.5)*0.15:0);
+
+    p.orbMat.emissiveIntensity=ci*0.5;
+    p.orbMat.opacity=0.4+ci*0.5;
+    p.glowMat.opacity=ci*0.06;
+    p.lt.intensity=ci*0.5;
+    p.ringMat.opacity=0.05+ci*0.2;
+    p.ringMat.emissiveIntensity=ci*0.15;
+    p.ppM.opacity=0.1+ci*0.25;
+
+    // Ring rotation
+    p.ring.rotation.x=t*0.2+i*0.5;
+    p.ring.rotation.z=t*0.15;
+
+    // Orb float
+    p.orb.position.y=9.2+Math.sin(t*0.3+i*0.52)*0.12;
+  });
+
+  // Central dodecahedron rotation
+  const dodec=world.getObjectByName('dodec');
+  if(dodec){dodec.rotation.y=t*0.08;dodec.rotation.x=t*0.05;dodec.position.y=3.5+Math.sin(t*0.2)*0.15}
+
+  // Flame flicker
+  const flame=world.getObjectByName('flame');
+  if(flame){flame.scale.setScalar(0.8+Math.sin(t*7)*0.12+Math.sin(t*11)*0.08)}
+
+  renderer.render(scene,camera);
+}
+
+init();
+</script>
+</body>
+</html>
